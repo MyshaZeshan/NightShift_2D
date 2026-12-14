@@ -146,6 +146,7 @@ namespace NightShiftLastCheckout
                 StoreLayoutBuilder.Build(GameManager.Instance.PlayerShoppingList, GameManager.Instance.PlayerInventory, GameManager.Instance.Timer, cashier);
             else
                 RoomLayoutBuilder.Build(scene.name);
+            if (QuestManager.Instance) QuestManager.Instance.SpawnForScene(scene.name);
         }
 
         static void EnsurePersistentCore()
@@ -157,6 +158,7 @@ namespace NightShiftLastCheckout
             var inventory = managerObject.AddComponent<Inventory>();
             var timer = managerObject.AddComponent<CountdownTimer>(); timer.duration = 20f; timer.Expired += manager.OnEncounterTimerExpired;
             var runTimer = managerObject.AddComponent<GameRunTimer>();
+            var quest = managerObject.AddComponent<QuestManager>(); quest.inventory = inventory;
             var pool = managerObject.AddComponent<AudioSourcePool>(); var audio = managerObject.AddComponent<AudioManager>(); audio.pool = pool;
 
             gameCamera = Camera.main;
@@ -204,7 +206,7 @@ namespace NightShiftLastCheckout
             audio.playerInput = input;
             hudController = managerObject.AddComponent<HUDController>(); hudController.list = list; hudController.interactor = interactor;
             hudController.player = playerObject.GetComponent<PlayerController>(); hudController.timer = timer; hudController.runTimer = runTimer;
-            hudController.inventory = inventory; hudController.input = input; hudController.monster = cashier; hudController.health = health;
+            hudController.inventory = inventory; hudController.input = input; hudController.monster = cashier; hudController.health = health; hudController.quest = quest;
             SetupObstacles(cashier, playerObject);
             cashier.gameObject.SetActive(false);
             Object.DontDestroyOnLoad(managerObject);

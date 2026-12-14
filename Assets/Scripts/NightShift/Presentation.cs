@@ -6,7 +6,7 @@ namespace NightShiftLastCheckout
     public class HUDController : MonoBehaviour
     {
         static Texture2D healthBarEmptyArt, healthBarGreenArt;
-        static Texture2D gameOverArt;
+        static Texture2D gameOverArt, winArt;
         static GUIStyle invisibleButton;
         public ShoppingList list;
         public PlayerInteractor interactor;
@@ -17,10 +17,11 @@ namespace NightShiftLastCheckout
         public Inventory inventory;
         public InputController input;
         public CashierAI monster;
+        public QuestManager quest;
         public bool touchControlsEnabled = true;
         bool showInventory;
         GUIStyle title, body, button;
-        void Update() { if (input && input.ConsumePause()) GameManager.Instance.PauseGame(); if (input && input.ConsumeInventory()) showInventory = !showInventory; }
+        void Update() { if (quest && quest.HandleReadingInput(input)) return; if (input && input.ConsumePause()) GameManager.Instance.PauseGame(); if (input && input.ConsumeInventory()) showInventory = !showInventory; }
         void OnGUI()
         {
             if (title == null) { title = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, normal = { textColor = Color.white } }; body = new GUIStyle(GUI.skin.label) { fontSize = 17, normal = { textColor = Color.white } }; button = new GUIStyle(GUI.skin.button) { fontSize = 17 }; }
@@ -28,6 +29,11 @@ namespace NightShiftLastCheckout
             if (state == GameState.GameOver)
             {
                 DrawGameOverScreen();
+                return;
+            }
+            if (state == GameState.Escaped)
+            {
+                DrawWinScreen();
                 return;
             }
             if (runTimer && (runTimer.Running || runTimer.HasExpired))
@@ -60,13 +66,13 @@ namespace NightShiftLastCheckout
                 {
                     GUI.Label(new Rect(28, 80, 342, 62), "The first escape window has passed. The cashier is still hunting.", body);
                     GUI.Label(new Rect(28, 150, 342, 28), "KEEP MOVING", title);
-                    GUI.Label(new Rect(28, 184, 342, 24), "Find the key card and reach the exit.", body);
+                    GUI.Label(new Rect(28, 184, 342, 24), "Follow the letters to the Exit Key.", body);
                 }
                 else if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainSupermarket")
                 {
                     GUI.Label(new Rect(28, 80, 342, 62), "You reached the safe room. The cashier cannot reach you there.", body);
                     GUI.Label(new Rect(28, 150, 342, 28), "ENCOUNTER RESOLVED", title);
-                    GUI.Label(new Rect(28, 184, 342, 24), "Take the key card and find the exit.", body);
+                    GUI.Label(new Rect(28, 184, 342, 24), "Follow the letters to the Exit Key.", body);
                 }
                 else
                 {
@@ -107,9 +113,15 @@ namespace NightShiftLastCheckout
                 if (component && Camera.main) { var world = Camera.main.WorldToScreenPoint(component.transform.position + Vector3.up * .9f); at = new Vector2(world.x, Screen.height - world.y); }
                 float w = Mathf.Min(Screen.width - 32, Mathf.Max(210, interactor.Prompt.Length * 10)); GUI.Box(new Rect(Mathf.Clamp(at.x - w * .5f, 8, Screen.width - w - 8), Mathf.Clamp(at.y - 24, 8, Screen.height - 58), w, 38), interactor.Prompt);
             }
+            if (state == GameState.Night && quest && !string.IsNullOrEmpty(quest.ObjectiveText))
+            {
+                GUI.color = new Color(0, 0, 0, .78f); GUI.Box(new Rect(12, 242, 370, 66), GUIContent.none); GUI.color = new Color(1f, .86f, .55f);
+                GUI.Label(new Rect(28, 246, 342, 22), "OBJECTIVE", body); GUI.color = Color.white;
+                GUI.Label(new Rect(28, 268, 342, 40), quest.ObjectiveText, new GUIStyle(body) { fontSize = 15, wordWrap = true });
+            }
             if (showInventory) GUI.Box(new Rect(Screen.width - 230, 16, 214, 100), "INVENTORY\n" + string.Join("\n", inventory.Items));
             if (state == GameState.Paused) Overlay("PAUSED", "Resume", () => GameManager.Instance.PauseGame());
-            else if (state == GameState.Escaped) { Overlay("YOU ESCAPED", "Play again", () => GameManager.Instance.RestartLevel()); GUI.Label(new Rect(Screen.width / 2 - 210, Screen.height / 2 - 23, 420, 25), "Mira makes the last bus. Her mum is still waiting.", body); }
+            else if (state == GameState.Escaped) { Overlay("YOU WIN", "Play again", () => GameManager.Instance.RestartLevel()); GUI.Label(new Rect(Screen.width / 2 - 210, Screen.height / 2 - 23, 420, 25), "Mira makes the last bus. Her mum is still waiting.", body); }
             if (state == GameState.Night && timer && timer.Running && monster && (monster.State == MonsterState.EyeContact || timer.Remaining < 5))
             {
                 float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 9); GUI.color = Color.Lerp(new Color(1, .74f, .57f), new Color(1, .16f, .13f), pulse);
@@ -118,6 +130,7 @@ namespace NightShiftLastCheckout
             DrawVignette(state);
             if (Application.isMobilePlatform && (state == GameState.Day || state == GameState.Night))
             {
+                if (QuestManager.IsReading) { input.SetTouchMove(Vector2.zero); input.SetTouchSprint(false); quest.DrawDocument(); return; }
                 touchControlsEnabled = GUI.Toggle(new Rect(Screen.width - 148, 15, 138, 28), touchControlsEnabled, "Touch controls");
                 float y = Screen.height - 150;
                 if (touchControlsEnabled)
@@ -128,6 +141,7 @@ namespace NightShiftLastCheckout
                 }
                 else { input.SetTouchMove(Vector2.zero); input.SetTouchSprint(false); }
             }
+            if (quest) quest.DrawDocument();
         }
         void DrawGameOverScreen()
         {
@@ -147,6 +161,28 @@ namespace NightShiftLastCheckout
             }
             Overlay(GameManager.Instance && GameManager.Instance.RunTimerExpired ? "TIME'S UP" : "CAUGHT", "Try Again", () => GameManager.Instance.RestartLevel());
             if (GUI.Button(new Rect(Screen.width / 2 - 130, Screen.height / 2 + 62, 260, 48), "Return to Menu", button))
+                GameManager.Instance.ReturnToMenu();
+        }
+        void DrawWinScreen()
+        {
+            if (!winArt) winArt = Resources.Load<Texture2D>("NightShiftArt/win_page");
+            if (invisibleButton == null) invisibleButton = GUIStyle.none;
+            GUI.color = Color.black; GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture); GUI.color = Color.white;
+            if (winArt)
+            {
+                float scale = Mathf.Min(Screen.width / (float)winArt.width, Screen.height / (float)winArt.height);
+                float width = winArt.width * scale, height = winArt.height * scale;
+                var background = new Rect((Screen.width - width) * .5f, (Screen.height - height) * .5f, width, height);
+                GUI.DrawTexture(background, winArt, ScaleMode.StretchToFill, true);
+                // Transparent hit regions over the art's baked-in PLAY AGAIN and MAIN MENU buttons.
+                if (GUI.Button(RelativeRect(background, .415f, .768f, .168f, .074f), GUIContent.none, invisibleButton))
+                    GameManager.Instance.RestartLevel();
+                if (GUI.Button(RelativeRect(background, .415f, .857f, .168f, .062f), GUIContent.none, invisibleButton))
+                    GameManager.Instance.ReturnToMenu();
+                return;
+            }
+            Overlay("YOU WIN", "Play again", () => GameManager.Instance.RestartLevel());
+            if (GUI.Button(new Rect(Screen.width / 2 - 130, Screen.height / 2 + 62, 260, 48), "Main Menu", button))
                 GameManager.Instance.ReturnToMenu();
         }
         static Rect RelativeRect(Rect parent, float x, float y, float width, float height) =>
@@ -290,7 +326,7 @@ namespace NightShiftLastCheckout
         void Update()
         {
             if (!sprite || !door || !door.inventory) return;
-            bool unlocked = door.inventory.HasKeyCard;
+            bool unlocked = door.IsUnlocked;
             sprite.sprite = ArtSprites.Get(unlocked ? "exit_door" : "exit_locked", 96) ?? PixelArtFactory.Prop("Exit door");
             sprite.color = Color.white;
         }

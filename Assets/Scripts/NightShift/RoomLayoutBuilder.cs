@@ -117,16 +117,12 @@ namespace NightShiftLastCheckout
 
         static void BuildSafeZone()
         {
-            var inventory = GameManager.Instance ? GameManager.Instance.PlayerInventory : null;
+            // The safe zone still resolves the encounter. The exit is now unlocked by the quest's Exit Key
+            // (Storage Room), so the old key card is no longer spawned here.
             var cashier = Object.FindAnyObjectByType<CashierAI>();
-            var card = new GameObject("Key Card"); card.transform.position = new Vector2(1f, -.6f);
-            var renderer = card.AddComponent<SpriteRenderer>(); renderer.sprite = ArtSprites.Get("safe_exit_card", 64, true); renderer.sortingOrder = 12;
-            card.AddComponent<YSort>().baseOrder = 12;
-            var collider = card.AddComponent<BoxCollider2D>(); collider.size = new Vector2(.7f, .7f);
-            var pickup = card.AddComponent<KeyCardPickup>(); pickup.inventory = inventory; card.AddComponent<PickupBob>(); card.SetActive(false);
             var zone = new GameObject("Safe zone"); zone.transform.position = new Vector2(0f, -.5f);
             var zoneCollider = zone.AddComponent<BoxCollider2D>(); zoneCollider.size = new Vector2(4.5f, 3f); zoneCollider.isTrigger = true;
-            var safe = zone.AddComponent<SafeZone>(); safe.timer = GameManager.Instance ? GameManager.Instance.Timer : null; safe.cashier = cashier; safe.keyCard = pickup;
+            var safe = zone.AddComponent<SafeZone>(); safe.timer = GameManager.Instance ? GameManager.Instance.Timer : null; safe.cashier = cashier; safe.keyCard = null;
         }
 
         static void AddReturnDoor(string roomScene)

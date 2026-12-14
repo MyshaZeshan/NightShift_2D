@@ -81,6 +81,8 @@ namespace NightShiftLastCheckout
         void Update()
         {
             Current = null;
+            // While a quest letter is open (or was just closed) the HUD owns the interact key.
+            if (QuestManager.BlocksInteraction) { if (!QuestManager.IsReading) input.ConsumeInteract(); return; }
             var hits = Physics2D.OverlapCircleAll(transform.position, range, targetMask);
             float closest = float.MaxValue;
             foreach (var hit in hits) { IInteractable interactable = null; foreach (var component in hit.GetComponentsInParent<MonoBehaviour>()) { interactable = component as IInteractable; if (interactable != null) break; } if (interactable == null || !interactable.IsAvailable) continue; float d = ((Vector2)hit.transform.position - (Vector2)transform.position).sqrMagnitude; if (d < closest) { closest = d; Current = interactable; } }

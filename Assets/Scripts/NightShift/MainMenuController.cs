@@ -14,7 +14,8 @@ namespace NightShiftLastCheckout
 
         void Awake()
         {
-            backgroundTexture = LoadMenuSprite("menu_background");
+            // Edited copy of the home page: Continue/Settings/Credits painted out, Quit moved under Play.
+            backgroundTexture = LoadMenuSprite("menu_background_play_only") ?? LoadMenuSprite("menu_background");
             playButtonTexture = LoadMenuSprite("play_button");
             transparentTexture = MakePanelTexture(new Color(0, 0, 0, 0));
         }
@@ -52,6 +53,23 @@ namespace NightShiftLastCheckout
                 if (GameManager.Instance) GameManager.Instance.BeginRun();
                 else starting = false;
             }
+
+            // Quit art baked into the background (moved into the old Continue slot).
+            Rect quitRect = RelativeRect(imageRect, .296f, .611f, .1324f, .0714f);
+            if (quitRect.Contains(Event.current.mousePosition))
+            {
+                GUI.color = new Color(1f, .85f, .6f, .16f); GUI.DrawTexture(quitRect, Texture2D.whiteTexture); GUI.color = Color.white;
+            }
+            if (!starting && GUI.Button(quitRect, GUIContent.none, invisibleButtonStyle)) QuitGame();
+        }
+
+        static void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         void BuildStyles()
@@ -75,7 +93,9 @@ namespace NightShiftLastCheckout
         static Texture2D LoadMenuSprite(string spriteName)
         {
             var sprite = Resources.Load<Sprite>("MainMenu/" + spriteName);
-            return sprite ? sprite.texture : null;
+            if (sprite) return sprite.texture;
+            var texture = Resources.Load<Texture2D>("MainMenu/" + spriteName);
+            return texture ? texture : null;
         }
 
         static Rect FitBackgroundRect()

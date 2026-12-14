@@ -44,9 +44,11 @@ namespace NightShiftLastCheckout
     public class ExitDoor : MonoBehaviour, IInteractable
     {
         public Inventory inventory;
-        public string PromptText => inventory.HasKeyCard ? "Escape through exit [E]" : "Exit locked — find the key card";
+        // The quest's Exit Key (Storage Room) is what unlocks the main exit.
+        public bool IsUnlocked => inventory && inventory.Contains(QuestManager.ExitKeyItem);
+        public string PromptText => IsUnlocked ? "Unlock the exit and escape [E]" : "Exit locked — find the Exit Key";
         public bool IsAvailable => GameManager.Instance && GameManager.Instance.State == GameState.Night;
-        public void Interact() { if (inventory.HasKeyCard) GameManager.Instance.CompleteLevel(); }
+        public void Interact() { if (IsUnlocked) GameManager.Instance.CompleteLevel(); }
     }
 
     public class EyeContactDetector : MonoBehaviour

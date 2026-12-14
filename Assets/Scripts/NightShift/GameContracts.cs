@@ -137,7 +137,7 @@ namespace NightShiftLastCheckout
             SetState(GameState.Day);
             SceneBootstrap.TransitionTo("MainMenu", Vector2.zero);
         }
-        public void PauseGame() { if (State == GameState.Paused) { Time.timeScale = 1; SetState(previous); } else if (State == GameState.Day || State == GameState.Night) { previous = State; Time.timeScale = 0; SetState(GameState.Paused); } }
+        public void PauseGame() { if (QuestManager.IsReading) return; if (State == GameState.Paused) { Time.timeScale = 1; SetState(previous); } else if (State == GameState.Day || State == GameState.Night) { previous = State; Time.timeScale = 0; SetState(GameState.Paused); } }
         GameState previous;
         void SetState(GameState value) { State = value; StateChanged?.Invoke(value); }
         void OnDestroy() { if (Instance == this) Instance = null; }
